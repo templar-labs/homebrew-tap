@@ -1,6 +1,6 @@
 # Templar CLI for Homebrew
 
-Install the [Templar CLI](https://docs.tplr.ai/introduction/installation) on Apple Silicon or Intel macOS, or on 64-bit ARM or x86 Linux.
+Install the [Templar CLI](https://docs.tplr.ai/introduction/installation) on Apple Silicon or Intel macOS, or on ARM64 or x86_64 Linux.
 
 ```sh
 brew install templar-labs/tap/tplr
