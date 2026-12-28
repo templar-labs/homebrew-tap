@@ -68,6 +68,7 @@ jobs:
           fi
           brew tap templar-labs/tap "file://$GITHUB_WORKSPACE"
           cp Formula/tplr.rb "$(brew --repo templar-labs/tap)/Formula/tplr.rb"
+          brew trust --formula templar-labs/tap/tplr
           brew style --formula templar-labs/tap/tplr
           brew audit --formula templar-labs/tap/tplr
           brew install templar-labs/tap/tplr
