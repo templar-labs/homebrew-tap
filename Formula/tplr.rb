@@ -3,27 +3,27 @@ class Tplr < Formula
   homepage "https://tplr.ai/"
   license "MIT"
 
-  release = "0.38.0"
+  release = "0.38.3"
 
   on_macos do
     on_arm do
       url "https://github.com/templar-labs/basilica/releases/download/basilica-cli-v#{release}/tplr-#{release}-aarch64-apple-darwin.tar.gz"
-      sha256 "f6b9ef83a9888f937e31d586dedddb39432843064ceff769c16a845433bc95ba"
+      sha256 "d743bcfc7c151967f59e0465d0749c9a10e3fe540630ed2b2c67ed8fd4dc59bf"
     end
     on_intel do
       url "https://github.com/templar-labs/basilica/releases/download/basilica-cli-v#{release}/tplr-#{release}-x86_64-apple-darwin.tar.gz"
-      sha256 "f3a537121256cb69c46c5b248f9645b70770c5483029ebaafdc9b6cc3efdbe89"
+      sha256 "10189c0c810a199a24e675fd8f5eab2e95e1aac32d57fb0d49855c4f6402878a"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/templar-labs/basilica/releases/download/basilica-cli-v#{release}/tplr-#{release}-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "da311e07ab11e4e1c74bcc985f87882f53c092f887a2ceec049dd572255d8580"
+      sha256 "ee4d1be33934268c4d081a38efd27d729ba17df4973c274b1dee2af7e261ceb1"
     end
     on_intel do
       url "https://github.com/templar-labs/basilica/releases/download/basilica-cli-v#{release}/tplr-#{release}-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "6af6c314787bf6f1d98518c14ffc990994dabc7899664d1461195b24345566cb"
+      sha256 "9dd2e154d84ffa0b5bbcdf3e2e87c1ce8066c40a17045ed6c89af0b0141a750f"
     end
   end
 
