@@ -1,0 +1,110 @@
+name: Reconcile stable Templar CLI
+
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  repository_dispatch:
+    types: [reconcile]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tplr-tap-main
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'templar-labs/homebrew-tap' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      candidate: ${{ steps.plan.outputs.candidate }}
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts
+      - id: plan
+        name: Select and verify the latest published stable CLI
+        env:
+          TAP_READ_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reconcile.py --update
+          echo "candidate=$(sha256sum Formula/tplr.rb | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet -- Formula/tplr.rb; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  brew:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Regenerate the exact candidate
+        env:
+          CANDIDATE: ${{ needs.plan.outputs.candidate }}
+          TAP_READ_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reconcile.py --update
+          echo "$CANDIDATE  Formula/tplr.rb" | shasum -a 256 -c -
+      - name: Install and test on each native architecture
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew tap templar-labs/tap "file://$GITHUB_WORKSPACE"
+          cp Formula/tplr.rb "$(brew --repo templar-labs/tap)/Formula/tplr.rb"
+          brew style --formula templar-labs/tap/tplr
+          brew audit --formula templar-labs/tap/tplr
+          brew install templar-labs/tap/tplr
+          brew test templar-labs/tap/tplr
+
+  publish:
+    needs: [plan, brew]
+    if: github.event_name != 'workflow_dispatch' && needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Regenerate and reject a superseded or untested formula
+        env:
+          CANDIDATE: ${{ needs.plan.outputs.candidate }}
+          TAP_READ_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reconcile.py --update
+          echo "$CANDIDATE  Formula/tplr.rb" | sha256sum -c -
+      - name: Commit only the formula if main still matches this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          contents=$(base64 -w0 Formula/tplr.rb)
+          version=$(sed -n 's/^  release = "\(.*\)"$/\1/p' Formula/tplr.rb)
+          # shellcheck disable=SC2016 # GraphQL variables are not shell variables
+          gh api graphql -f query='
+            mutation($repo:String!, $head:GitObjectID!, $message:String!, $contents:Base64String!) {
+              createCommitOnBranch(input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: "main"},
+                expectedHeadOid: $head,
+                message: {headline: $message},
+                fileChanges: {additions: [{path: "Formula/tplr.rb", contents: $contents}]}
+              }) { commit { url } }
+            }' -f repo="$GITHUB_REPOSITORY" -f head="$GITHUB_SHA" \
+            -f message="chore(tap): update tplr to $version" -f contents="$contents"
